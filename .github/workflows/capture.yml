@@ -1,0 +1,45 @@
+name: Capture real workflow interfaces
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'capture-jobs/*.json'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ctrlhumn-interface-captures
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser
+        run: |
+          python -m pip install 'playwright>=1.55,<2'
+          python -m playwright install --with-deps chromium
+      - name: Capture public sample spreadsheets
+        run: python capture_workflows.py
+      - name: Save interface captures for video rendering
+        run: |
+          git config user.name "CTRLHUMN capture bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -d captures ]; then
+            git add captures
+          fi
+          if git diff --cached --quiet; then
+            echo "No new captures."
+            exit 0
+          fi
+          git commit -m "Save verified sample workflow interface captures"
+          git pull --rebase origin main
+          git push origin HEAD:main
